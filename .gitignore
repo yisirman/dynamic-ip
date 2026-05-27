@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.ip_state.json
+config.json
+logs/
+data/

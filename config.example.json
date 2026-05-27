@@ -1,0 +1,26 @@
+{
+  "interval_seconds": 60,
+  "request_timeout_seconds": 8,
+  "state_file": ".ip_state.json",
+  "notify_on_bootstrap": false,
+  "notify_on_error": false,
+  "ip_providers": [
+    "https://api.ipify.org",
+    "https://ifconfig.me/ip",
+    "https://ipv4.icanhazip.com"
+  ],
+  "dingtalk": {
+    "enabled": false,
+    "webhook": "https://oapi.dingtalk.com/robot/send?access_token=replace_me",
+    "secret": ""
+  },
+  "feishu": {
+    "enabled": false,
+    "webhook": "https://open.feishu.cn/open-apis/bot/v2/hook/replace_me",
+    "secret": ""
+  },
+  "wecom": {
+    "enabled": false,
+    "webhook": "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=replace_me"
+  }
+}

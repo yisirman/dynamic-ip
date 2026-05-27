@@ -1,0 +1,8 @@
+services:
+  dynamic-ip-monitor:
+    build:
+      context: .
+    container_name: dynamic-ip-monitor
+    restart: unless-stopped
+    volumes:
+      - ./data:/data
