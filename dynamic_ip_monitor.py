@@ -24,9 +24,10 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 
 DEFAULT_IP_PROVIDERS = [
-    "https://api.ipify.org",
-    "https://ifconfig.me/ip",
     "https://ipv4.icanhazip.com",
+    "https://api.ipify.org",
+    "https://myip.ipip.net",
+    "http://4.ipw.cn",
 ]
 
 
@@ -41,6 +42,10 @@ def configure_logging(verbose: bool) -> None:
 
 def now_local_iso() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def now_local_text() -> str:
+    return datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
 
 
 def ensure_parent(path: Path) -> None:
@@ -93,6 +98,10 @@ class WeComConfig:
     webhook: str = ""
 
 
+def clean_text(value: object) -> str:
+    return str(value).strip()
+
+
 @dataclass
 class AppConfig:
     interval_seconds: int
@@ -138,17 +147,17 @@ class AppConfig:
             ip_providers=[str(item) for item in providers],
             dingtalk=DingTalkConfig(
                 enabled=bool(dingtalk_data.get("enabled", False)),
-                webhook=str(dingtalk_data.get("webhook", "")),
-                secret=str(dingtalk_data.get("secret", "")),
+                webhook=clean_text(dingtalk_data.get("webhook", "")),
+                secret=clean_text(dingtalk_data.get("secret", "")),
             ),
             feishu=FeishuConfig(
                 enabled=bool(feishu_data.get("enabled", False)),
-                webhook=str(feishu_data.get("webhook", "")),
-                secret=str(feishu_data.get("secret", "")),
+                webhook=clean_text(feishu_data.get("webhook", "")),
+                secret=clean_text(feishu_data.get("secret", "")),
             ),
             wecom=WeComConfig(
                 enabled=bool(wecom_data.get("enabled", False)),
-                webhook=str(wecom_data.get("webhook", "")),
+                webhook=clean_text(wecom_data.get("webhook", "")),
             ),
         )
 
@@ -287,9 +296,21 @@ def build_change_message(old_ip: str, new_ip: str, source: str) -> str:
     lines = [
         "[Dynamic IP Alert]",
         f"Host: {hostname}",
-        f"Time: {now_local_iso()}",
-        f"Old IP: {old_ip}",
-        f"New IP: {new_ip}",
+        f"Time: {now_local_text()}",
+        f"Old Public IP: {old_ip}",
+        f"New Public IP: {new_ip}",
+        f"Provider: {source}",
+    ]
+    return "\n".join(lines)
+
+
+def build_test_message(current_ip: str, source: str) -> str:
+    hostname = socket.gethostname()
+    lines = [
+        "[Dynamic IP Test Notification]",
+        f"Host: {hostname}",
+        f"Time: {now_local_text()}",
+        f"Current Public IP: {current_ip}",
         f"Provider: {source}",
     ]
     return "\n".join(lines)
@@ -300,7 +321,7 @@ def build_error_message(error_text: str) -> str:
     lines = [
         "[Dynamic IP Monitor Error]",
         f"Host: {hostname}",
-        f"Time: {now_local_iso()}",
+        f"Time: {now_local_text()}",
         f"Error: {error_text}",
     ]
     return "\n".join(lines)
@@ -337,6 +358,11 @@ def send_feishu(message: str, config: FeishuConfig, timeout_seconds: int) -> Non
     code = response.get("code")
     status_code = response.get("StatusCode")
     if code not in (None, 0) or status_code not in (None, 0):
+        if code == 19021:
+            raise RuntimeError(
+                "Feishu webhook failed: sign mismatch or local system time is more "
+                f"than one hour away from Feishu server time: {response}"
+            )
         raise RuntimeError(f"Feishu webhook failed: {response}")
 
 
@@ -463,8 +489,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     try:
         config = load_config(config_path)
         if args.test_notify:
+            current_ip, source = fetch_public_ip(
+                config.ip_providers,
+                config.request_timeout_seconds,
+            )
             send_notifications(
-                build_change_message("1.1.1.1", "2.2.2.2", "manual-test"),
+                build_test_message(current_ip, source),
                 config,
             )
             logging.info("Test notification completed")

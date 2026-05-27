@@ -5,9 +5,9 @@
   "notify_on_bootstrap": false,
   "notify_on_error": false,
   "ip_providers": [
+    "https://ipv4.icanhazip.com",
     "https://api.ipify.org",
-    "https://ifconfig.me/ip",
-    "https://ipv4.icanhazip.com"
+    "https://ifconfig.me/ip"
   ],
   "dingtalk": {
     "enabled": false,

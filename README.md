@@ -46,6 +46,12 @@ or WeCom when the IP changes.
    python3 dynamic_ip_monitor.py --config config.json
    ```
 
+   Stop the foreground process with:
+
+   ```bash
+   Ctrl + C
+   ```
+
 5. Send a test notification without waiting for IP changes:
 
    ```bash
@@ -64,7 +70,10 @@ or WeCom when the IP changes.
   "ip_providers": [
     "https://api.ipify.org",
     "https://ifconfig.me/ip",
-    "https://ipv4.icanhazip.com"
+    "https://ipv4.icanhazip.com",
+    "https://4.ipw.cn",
+    "https://myip.ipip.net",
+    "http://4.ipw.cn"
   ],
   "dingtalk": {
     "enabled": true,
@@ -90,7 +99,7 @@ or WeCom when the IP changes.
 - On later runs, alerts are sent only when the public IP actually changes.
 - If `notify_on_error` is `true`, the program also sends an alert when a monitor
   cycle fails.
-- `--test-notify` sends a fixed sample message to verify webhook connectivity.
+- `--test-notify` sends a test message with the current public IP to verify webhook connectivity.
 
 ## Recommended Deployment
 
@@ -124,6 +133,12 @@ docker run -d \
   --restart unless-stopped \
   -v $(pwd)/data:/data \
   dynamic-ip-monitor
+```
+
+Stop the container:
+
+```bash
+docker stop dynamic-ip-monitor
 ```
 
 Or use the example compose file:
@@ -233,6 +248,12 @@ bot signing docs as verified on 2026-05-27.
    python3 dynamic_ip_monitor.py --config config.json
    ```
 
+   停止前台常驻进程：
+
+   ```bash
+   Ctrl + C
+   ```
+
 5. 发送一条测试通知，验证 webhook 是否能正常收到消息：
 
    ```bash
@@ -253,7 +274,10 @@ bot signing docs as verified on 2026-05-27.
   "ip_providers": [
     "https://api.ipify.org",
     "https://ifconfig.me/ip",
-    "https://ipv4.icanhazip.com"
+    "https://ipv4.icanhazip.com",
+    "https://4.ipw.cn",
+    "https://myip.ipip.net",
+    "http://4.ipw.cn"
   ],
   "dingtalk": {
     "enabled": true,
@@ -286,6 +310,7 @@ bot signing docs as verified on 2026-05-27.
   检测公网 IP 或发送通知失败时，是否额外推送错误告警
 - `ip_providers`
   公网 IP 查询地址列表，程序会按顺序尝试
+  如果你的网络访问国外站点不稳定，建议把国内可访问的查询源放前面
 
 ## 运行行为
 
@@ -293,7 +318,7 @@ bot signing docs as verified on 2026-05-27.
 - 默认第一次不会发告警，除非把 `notify_on_bootstrap` 设为 `true`
 - 后续只有在公网 IP 真正发生变化时才会发送告警
 - 如果开启 `notify_on_error`，每次检测异常时也会推送错误消息
-- `--test-notify` 不依赖真实 IP 变化，会直接发送一条演示消息
+- `--test-notify` 不依赖真实 IP 变化，但会实时查询当前公网 IP 并发送测试消息
 
 ## 推荐部署方式
 
@@ -327,6 +352,12 @@ docker run -d \
   --restart unless-stopped \
   -v $(pwd)/data:/data \
   dynamic-ip-monitor
+```
+
+停止容器：
+
+```bash
+docker stop dynamic-ip-monitor
 ```
 
 或者使用 Compose：
@@ -410,3 +441,44 @@ python3 dynamic_ip_monitor.py --config config.json --test-notify
 ```bash
 python3 dynamic_ip_monitor.py --config config.json --verbose
 ```
+
+## 常见问题
+
+飞书返回下面这类错误：
+
+```text
+sign match fail or timestamp is not within one hour from current time
+```
+
+通常有两个原因：
+
+- `feishu.secret` 复制时带了前后空格或换行
+- 本机系统时间不准确，和飞书服务器时间相差超过 1 小时
+
+排查建议：
+
+1. 重新检查 `config.json` 里的 `feishu.secret` 是否完整且无多余空白
+2. 确认本机当前系统时间是否正确
+3. 保存配置后重新执行：
+
+   ```bash
+   python3 dynamic_ip_monitor.py --config config.json --test-notify --verbose
+   ```
+
+公网 IP 查询如果出现下面这类错误：
+
+```text
+all providers failed
+```
+
+通常说明当前网络环境访问默认查询源超时了，常见原因包括：
+
+- 本机到外部 `HTTPS` 站点握手超时
+- 当前网络或代理限制了部分公网 IP 查询服务
+- 配置里的 `request_timeout_seconds` 太小
+
+排查建议：
+
+1. 先把 `request_timeout_seconds` 调大到 `15` 或 `20`
+2. 把 `ip_providers` 里国内更稳定的源放前面
+3. 如果你本机有代理，确认 Python 运行环境是否能正确走代理
